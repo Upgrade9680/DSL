@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- Header Section -->
+<div class="flex flex-col md:flex-row md:items-center justify-between mb-8 pb-4 border-b border-gray-200">
+    <div>
+        <div class="flex items-center space-x-3 mb-1">
+            <div class="w-10 h-10 bg-indigo-100 rounded-xl flex items-center justify-center">
+                <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+            </div>
+            <h1 class="text-2xl font-bold text-gray-900">Monthly Attendance Sheets (26th - 25th Cycle)</h1>
+        </div>
+        <p class="text-gray-500 text-sm">Dedicated Monthly Candidate Attendance Register (26th previous month to 25th current month cycle)</p>
+    </div>
+    
+    <div class="mt-4 md:mt-0 flex items-center space-x-3">
+        <a href="{{ url_for('download_monthly_sheet') }}" class="btn-primary text-white font-semibold py-2.5 px-5 rounded-xl flex items-center space-x-2 shadow-sm text-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            <span>Download Monthly Excel (.xlsx)</span>
+        </a>
+    </div>
+</div>
+
+<!-- Legend / Guide -->
+<div class="bg-slate-900 rounded-2xl p-4 mb-6 text-white flex flex-wrap items-center gap-3 text-xs font-semibold shadow-md border border-slate-800">
+    <span class="text-slate-400 uppercase tracking-wider text-[11px] font-bold mr-1">Status Badges:</span>
+    <span class="flex items-center space-x-1.5 px-3 py-1 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-800">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span>P = Present</span>
+    </span>
+    <span class="flex items-center space-x-1.5 px-3 py-1 rounded-lg bg-amber-950 text-amber-300 border border-amber-800">
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span>Late = Late (&gt;3 PM)</span>
+    </span>
+    <span class="flex items-center space-x-1.5 px-3 py-1 rounded-lg bg-orange-950 text-orange-300 border border-orange-800">
+        <span class="w-2 h-2 rounded-full bg-orange-400"></span>
+        <span>Leave = Approved Leave</span>
+    </span>
+    <span class="flex items-center space-x-1.5 px-3 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
+        <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+        <span>WO = Weekly Off / Sunday</span>
+    </span>
+    <span class="flex items-center space-x-1.5 px-3 py-1 rounded-lg bg-rose-950 text-rose-300 border border-rose-800">
+        <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+        <span>A / Empty = Absent / No Activity</span>
+    </span>
+</div>
+
+{% if sheets %}
+    <!-- Sheet Selector Tabs -->
+    <div class="border-b border-slate-200 mb-6 overflow-x-auto">
+        <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+            {% for sheet_name in sheets.keys() %}
+                <button onclick="switchTab('{{ sheet_name }}')" 
+                        id="tab-btn-{{ sheet_name }}" 
+                        class="tab-button whitespace-nowrap py-3 px-1 border-b-2 font-bold text-sm transition-colors
+                               {% if loop.first %}border-indigo-600 text-indigo-600{% else %}border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300{% endif %}">
+                    {{ sheet_name }}
+                </button>
+            {% endfor %}
+        </nav>
+    </div>
+
+    <!-- Sheet Content Panels -->
+    {% for sheet_name, html_content in sheets.items() %}
+        <div id="tab-panel-{{ sheet_name }}" class="tab-panel {% if not loop.first %}hidden{% endif %}">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-8">
+                <div class="overflow-x-auto p-4">
+                    <div class="attendance-table-wrapper">
+                        {{ html_content | safe }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+{% else %}
+    <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center my-8 shadow-sm">
+        <svg class="w-16 h-16 text-slate-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        </svg>
+        <h3 class="text-lg font-bold text-slate-800 mb-1">No Monthly Attendance Data</h3>
+        <p class="text-slate-500 text-sm mb-6">Process a WhatsApp .txt export chat file to generate monthly candidate attendance sheets.</p>
+        <a href="{{ url_for('index') }}" class="btn-primary inline-flex items-center space-x-2 text-white font-semibold py-2.5 px-5 rounded-xl text-sm">
+            <span>Upload & Process Chat File</span>
+        </a>
+    </div>
+{% endif %}
+
+<style>
+    .attendance-table-wrapper table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 0.8125rem;
+    }
+    .attendance-table-wrapper th {
+        background-color: #f1f5f9;
+        color: #1e293b;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 10px 12px;
+        border-bottom: 2px solid #cbd5e1;
+        text-align: center;
+        white-space: nowrap;
+    }
+    .attendance-table-wrapper th:nth-child(1),
+    .attendance-table-wrapper th:nth-child(2) {
+        text-align: left;
+        position: sticky;
+        left: 0;
+        z-index: 10;
+        background-color: #f1f5f9;
+    }
+    .attendance-table-wrapper td {
+        padding: 8px 10px;
+        border-bottom: 1px solid #f1f5f9;
+        text-align: center;
+        white-space: nowrap;
+        font-weight: 600;
+    }
+    .attendance-table-wrapper td:nth-child(1),
+    .attendance-table-wrapper td:nth-child(2) {
+        text-align: left;
+        position: sticky;
+        left: 0;
+        background-color: #ffffff;
+        z-index: 5;
+    }
+    .cell-p {
+        background-color: #dcfce7 !important;
+        color: #166534 !important;
+        font-weight: 800 !important;
+        border-radius: 6px;
+    }
+    .cell-late {
+        background-color: #fef3c7 !important;
+        color: #78350f !important;
+        font-weight: 800 !important;
+        border-radius: 6px;
+    }
+    .cell-leave {
+        background-color: #ffedd5 !important;
+        color: #9a3412 !important;
+        font-weight: 800 !important;
+        border-radius: 6px;
+    }
+    .cell-wo {
+        background-color: #f1f5f9 !important;
+        color: #475569 !important;
+        font-weight: 700 !important;
+        border-radius: 6px;
+    }
+</style>
+
+<script>
+function switchTab(sheetName) {
+    document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.add('hidden'));
+    document.querySelectorAll('.tab-button').forEach(btn => {
+        btn.classList.remove('border-indigo-600', 'text-indigo-600');
+        btn.classList.add('border-transparent', 'text-slate-500');
+    });
+    
+    document.getElementById('tab-panel-' + sheetName).classList.remove('hidden');
+    const activeBtn = document.getElementById('tab-btn-' + sheetName);
+    activeBtn.classList.remove('border-transparent', 'text-slate-500');
+    activeBtn.classList.add('border-indigo-600', 'text-indigo-600');
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    document.querySelectorAll('.attendance-table-wrapper td').forEach(td => {
+        const text = td.innerText.trim();
+        if (text === 'P') {
+            td.classList.add('cell-p');
+        } else if (text === 'Late') {
+            td.classList.add('cell-late');
+        } else if (text === 'Leave') {
+            td.classList.add('cell-leave');
+        } else if (text === 'WO' || text === 'W') {
+            td.classList.add('cell-wo');
+        }
+    });
+});
+</script>
+{% endblock %}

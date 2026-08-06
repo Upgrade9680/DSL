@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BeautyFred — JSON Viewer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; }
+        code, pre { font-family: 'JetBrains Mono', monospace !important; }
+        .hljs { background: transparent !important; font-size: 13px; line-height: 1.7; }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .sidebar {
+            width: 280px;
+            min-width: 280px;
+            background: #fff;
+            border-right: 1px solid #e2e8f0;
+            height: 100vh;
+            overflow-y: auto;
+            position: fixed;
+            left: 0; top: 0;
+        }
+        .main-panel {
+            margin-left: 280px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .topbar {
+            background: #fff;
+            border-bottom: 1px solid #e2e8f0;
+            height: 56px;
+            display: flex;
+            align-items: center;
+            padding: 0 1.5rem;
+            flex-shrink: 0;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+        }
+        .code-area {
+            flex: 1;
+            overflow-y: auto;
+            background: #ffffff;
+        }
+        .stat-chip {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 8px;
+        }
+        .key-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .tree-node {
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 6px;
+            color: #475569;
+            font-size: 12px;
+            font-family: 'JetBrains Mono', monospace;
+            transition: background 0.15s;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .tree-node:hover { background: #f0f7ff; color: #1d4ed8; }
+        .tree-node.active { background: #dbeafe; color: #1d4ed8; }
+        
+        /* Copy animation */
+        .copied { animation: flash 0.5s ease; }
+        @keyframes flash { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+        
+        /* Search highlight */
+        mark { background: #fef08a; color: #854d0e; border-radius: 2px; }
+    </style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar flex flex-col">
+    <!-- Logo -->
+    <div class="p-5 border-b border-gray-800">
+        <a href="/" class="flex items-center space-x-2">
+            <div class="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                </svg>
+            </div>
+            <span class="text-gray-800 font-bold text-sm">BeautyFred Hub</span>
+        </a>
+    </div>
+
+    <!-- Nav Links -->
+    <div class="p-4 border-b border-gray-800">
+        <p class="text-gray-500 text-xs font-semibold uppercase tracking-wider mb-2">Navigation</p>
+        <a href="/" class="tree-node flex items-center space-x-2 w-full mb-1">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+            <span>Home</span>
+        </a>
+        <a href="/results" class="tree-node flex items-center space-x-2 w-full mb-1">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+            <span>Results</span>
+        </a>
+        <a href="/view_attendance" class="tree-node flex items-center space-x-2 w-full mb-1">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            <span>Attendance</span>
+        </a>
+        <a href="/download" class="tree-node flex items-center space-x-2 w-full">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span>Download ZIP</span>
+        </a>
+    </div>
+
+    <!-- Stats -->
+    <div class="p-4 border-b border-gray-800">
+        <p class="text-gray-500 text-xs font-semibold uppercase tracking-wider mb-3">File Info</p>
+        <div id="sidebarStats" class="space-y-2">
+            <div class="stat-chip">
+                <p class="text-gray-400 text-xs">File</p>
+                <p class="text-gray-700 text-sm font-mono font-medium">Segregated_Data.json</p>
+            </div>
+            <div class="stat-chip">
+                <p class="text-gray-400 text-xs">Status</p>
+                <p class="text-green-600 text-sm font-semibold">Loaded ✓</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- JSON Tree Navigator -->
+    <div class="p-4 flex-1">
+        <p class="text-gray-400 text-xs font-semibold uppercase tracking-wider mb-3">Top-Level Keys</p>
+        <div id="treeNav" class="space-y-1"></div>
+    </div>
+</div>
+
+<!-- MAIN PANEL -->
+<div class="main-panel">
+    <!-- Top Bar -->
+    <div class="topbar justify-between">
+        <div class="flex items-center space-x-3">
+            <span class="text-gray-700 text-sm font-medium">📄 Segregated_Data.json</span>
+            <span class="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded-full font-mono font-semibold">JSON</span>
+        </div>
+        <div class="flex items-center space-x-3">
+            <!-- Search -->
+            <div class="relative">
+                <input id="searchInput" type="text" placeholder="Search key or value..."
+                    class="bg-gray-100 text-gray-700 placeholder-gray-400 text-sm rounded-lg pl-9 pr-4 py-2 border border-gray-200 focus:border-blue-500 focus:outline-none focus:bg-white w-52 transition"
+                    oninput="searchJSON(this.value)">
+                <svg class="w-4 h-4 text-gray-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0"/>
+                </svg>
+            </div>
+
+            <!-- Copy Button -->
+            <button id="copyBtn" onclick="copyJSON()"
+                class="flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors">
+                <svg id="copyIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                </svg>
+                <span id="copyText">Copy</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Code Area -->
+    <div class="code-area p-6">
+        <pre id="jsonPre"><code class="language-json" id="jsonBlock">{{ json_data }}</code></pre>
+    </div>
+</div>
+
+<script>
+// Highlight.js
+document.addEventListener('DOMContentLoaded', () => {
+    hljs.highlightAll();
+    buildTreeNav();
+});
+
+// Build sidebar tree nav from top-level JSON keys
+function buildTreeNav() {
+    try {
+        const raw = document.getElementById('jsonBlock').innerText;
+        const data = JSON.parse(raw);
+        const nav = document.getElementById('treeNav');
+        Object.keys(data).forEach(key => {
+            const val = data[key];
+            const type = Array.isArray(val) ? 'array' : typeof val;
+            const count = type === 'object' && val ? Object.keys(val).length : (type === 'array' ? val.length : '');
+            
+            const node = document.createElement('div');
+            node.className = 'tree-node flex items-center justify-between';
+            node.innerHTML = `
+                <span class="truncate text-blue-400">"${key}"</span>
+                <span class="text-gray-600 text-xs ml-2 flex-shrink-0">${type}${count !== '' ? '['+count+']' : ''}</span>
+            `;
+            node.onclick = () => scrollToKey(key, node);
+            nav.appendChild(node);
+        });
+    } catch(e) {}
+}
+
+function scrollToKey(key, nodeEl) {
+    // Highlight sidebar node
+    document.querySelectorAll('.tree-node').forEach(n => n.classList.remove('active'));
+    nodeEl.classList.add('active');
+    // Find in code
+    const code = document.getElementById('jsonBlock');
+    const text = code.innerHTML;
+    const search = `"${key}"`;
+    const idx = text.indexOf(search);
+    if(idx > -1) {
+        // Estimate scroll position
+        const lines = text.substring(0, idx).split('\n').length;
+        const lineHeight = 23; // px
+        document.querySelector('.code-area').scrollTo({ top: lines * lineHeight - 100, behavior: 'smooth' });
+    }
+}
+
+function copyJSON() {
+    const text = document.getElementById('jsonBlock').innerText;
+    navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById('copyBtn');
+        const icon = document.getElementById('copyIcon');
+        const label = document.getElementById('copyText');
+        label.textContent = 'Copied!';
+        icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>';
+        btn.classList.replace('bg-blue-600', 'bg-green-600');
+        btn.classList.replace('hover:bg-blue-700', 'hover:bg-green-700');
+        setTimeout(() => {
+            label.textContent = 'Copy';
+            icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>';
+            btn.classList.replace('bg-green-600', 'bg-blue-600');
+            btn.classList.replace('hover:bg-green-700', 'hover:bg-blue-700');
+        }, 2000);
+    });
+}
+
+let searchTimeout;
+function searchJSON(query) {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+        const codeEl = document.getElementById('jsonBlock');
+        const raw = codeEl.innerText;
+        if (!query) {
+            hljs.highlightElement(codeEl);
+            return;
+        }
+        // Simple text search - scroll to first occurrence
+        const lines = raw.split('\n');
+        for (let i = 0; i < lines.length; i++) {
+            if (lines[i].toLowerCase().includes(query.toLowerCase())) {
+                const lineHeight = 23;
+                document.querySelector('.code-area').scrollTo({ top: i * lineHeight - 100, behavior: 'smooth' });
+                break;
+            }
+        }
+    }, 300);
+}
+</script>
+</body>
+</html>

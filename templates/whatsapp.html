@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp Chat Viewer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #d1d7db; /* WhatsApp web background */
+            margin: 0;
+            overflow: hidden;
+        }
+        .app-container {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+            padding: 1rem;
+            box-sizing: border-box;
+        }
+        @media (max-width: 768px) {
+            .app-container { padding: 0; display: block; }
+            .wa-window { position: relative; width: 100vw; height: 100vh; overflow: hidden; flex-direction: row; }
+            .sidebar { width: 100%; min-width: 100%; max-width: 100%; height: 100%; border-right: none; position: absolute; left: 0; top: 0; transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); z-index: 10; }
+            .chat-area { width: 100%; height: 100%; position: absolute; left: 100%; top: 0; transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); z-index: 20; }
+            
+            /* Slide in chat class applied to wa-window */
+            .view-chat .sidebar { transform: translateX(-30%); opacity: 0; }
+            .view-chat .chat-area { transform: translateX(-100%); }
+
+            .message-bubble { max-width: 85%; }
+            .mobile-back-btn { display: flex !important; }
+        }
+        .mobile-back-btn {
+            display: none;
+            cursor: pointer;
+            align-items: center;
+            justify-content: center;
+            padding: 8px;
+            margin-right: 8px;
+            color: #54656f;
+            border-radius: 50%;
+        }
+        .mobile-back-btn:active { background-color: #f0f2f5; }
+        .wa-window {
+            display: flex;
+            width: 100%;
+            max-width: 1600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.05);
+            border-radius: 0; /* Can add radius for non-full screen */
+            overflow: hidden;
+        }
+        .sidebar {
+            width: 30%;
+            min-width: 300px;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #d1d7db;
+            background-color: #ffffff;
+        }
+        .sidebar-header {
+            height: 59px;
+            background-color: #f0f2f5;
+            display: flex;
+            align-items: center;
+            padding: 10px 16px;
+            border-bottom: 1px solid #d1d7db;
+        }
+        .search-bar-container {
+            background-color: #ffffff;
+            padding: 7px 14px;
+            border-bottom: 1px solid #e9edef;
+        }
+        .search-input {
+            width: 100%;
+            background-color: #f0f2f5;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 14px;
+            border: none;
+            outline: none;
+        }
+        .user-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+        .user-item {
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            height: 72px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .user-item:hover {
+            background-color: #f5f6f6;
+        }
+        .user-item.active {
+            background-color: #f0f2f5;
+        }
+        .avatar {
+            width: 49px;
+            height: 49px;
+            border-radius: 50%;
+            background-color: #dfe5e7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            font-size: 20px;
+            color: #ffffff;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+        .avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .user-info {
+            flex: 1;
+            border-bottom: 1px solid #f2f2f2;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .user-item:last-child .user-info {
+            border-bottom: none;
+        }
+        .user-name {
+            font-size: 17px;
+            color: #111b21;
+        }
+        
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: #efeae2;
+            position: relative;
+        }
+        /* WhatsApp Chat Background pattern */
+        .chat-area::before {
+            content: "";
+            position: absolute;
+            top: 0; right: 0; bottom: 0; left: 0;
+            background-image: url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png');
+            opacity: 0.06;
+            z-index: 0;
+            pointer-events: none;
+        }
+        .chat-header {
+            height: 59px;
+            background-color: #f0f2f5;
+            display: flex;
+            align-items: center;
+            padding: 10px 16px;
+            border-bottom: 1px solid #d1d7db;
+            z-index: 10;
+        }
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 5%;
+            display: flex;
+            flex-direction: column;
+            z-index: 10;
+        }
+        .message-row {
+            display: flex;
+            margin-bottom: 12px;
+            width: 100%;
+        }
+        .message-row.sent {
+            justify-content: flex-end;
+        }
+        .message-row.received {
+            justify-content: flex-start;
+        }
+        .message-bubble {
+            max-width: 65%;
+            padding: 6px 7px 8px 9px;
+            border-radius: 7.5px;
+            font-size: 14.2px;
+            line-height: 19px;
+            color: #111b21;
+            position: relative;
+            box-shadow: 0 1px 0.5px rgba(11,20,26,.13);
+            display: flex;
+            flex-direction: column;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+        }
+        .message-row.sent .message-bubble {
+            background-color: #d9fdd3;
+            border-top-right-radius: 0;
+        }
+        .message-row.received .message-bubble {
+            background-color: #ffffff;
+            border-top-left-radius: 0;
+        }
+        .message-meta {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            margin-top: -4px;
+            margin-bottom: -4px;
+            margin-left: 10px;
+        }
+        .message-time {
+            font-size: 11px;
+            color: #667781;
+            margin-top: 4px;
+            float: right;
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background-color: rgba(11,20,26,.2); border-radius: 10px; }
+        
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            z-index: 10;
+        }
+        .empty-state h1 {
+            font-size: 32px;
+            font-weight: 300;
+            color: #41525d;
+            margin-top: 28px;
+        }
+        
+        .date-divider {
+            display: flex;
+            justify-content: center;
+            margin: 12px 0;
+        }
+        .date-badge {
+            background-color: #ffffff;
+            color: #54656f;
+            font-size: 12.5px;
+            padding: 5px 12px;
+            border-radius: 7.5px;
+            box-shadow: 0 1px 0.5px rgba(11,20,26,.13);
+        }
+        
+        .floating-date {
+            position: absolute;
+            top: 68px; /* just below chat header */
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(255, 255, 255, 0.95);
+            color: #54656f;
+            font-size: 13px;
+            font-weight: 500;
+            padding: 6px 14px;
+            border-radius: 12px;
+            box-shadow: 0 1px 4px rgba(11,20,26,.15);
+            z-index: 100;
+            transition: opacity 0.3s;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .floating-date.visible {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="wa-window">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <a href="/" class="mr-4 text-gray-500 hover:text-gray-700">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                </a>
+                <div class="avatar bg-gray-300 w-10 h-10">
+                    <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
+                </div>
+                <div class="ml-2 font-semibold text-gray-700">Chats</div>
+            </div>
+            
+            <div class="search-bar-container">
+                <input type="text" id="searchInput" class="search-input" placeholder="Search or start new chat" onkeyup="filterUsers()">
+            </div>
+            
+            <div class="user-list" id="userList">
+                <!-- User items injected by JS -->
+            </div>
+        </div>
+        
+        <!-- Chat Area -->
+        <div class="chat-area" id="chatArea">
+            <div class="empty-state">
+                <svg width="250" height="250" viewBox="0 0 250 250">
+                    <circle cx="125" cy="125" r="120" fill="#f0f2f5"/>
+                    <path d="M125 70L125 180M70 125L180 125" stroke="#d1d7db" stroke-width="8" stroke-linecap="round"/>
+                </svg>
+                <h1>WhatsApp UI For BeautyFred</h1>
+                <p class="text-gray-500 mt-4">Select a chat to view messages</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Raw data passed from Flask -->
+<script id="chatDataNode" type="application/json">
+    {{ chat_data | safe }}
+</script>
+
+<script>
+    // Initialize data
+    let rawData = [];
+    try {
+        const node = document.getElementById('chatDataNode');
+        rawData = JSON.parse(node ? node.textContent : '[]');
+    } catch(e) {
+        console.error("JSON parse error:", e);
+        rawData = [];
+    }
+    
+    // Group messages by Username
+    const usersData = {};
+    
+    // Create the "Fredun Group" which contains all messages
+    usersData['Fredun (All Users)'] = rawData;
+    
+    rawData.forEach(row => {
+        let username = row['Username'] || 'Unknown';
+        if(username === 'System') return; // Skip system messages or handle them separately if needed
+        
+        if(!usersData[username]) {
+            usersData[username] = [];
+        }
+        usersData[username].push(row);
+    });
+    
+    // Sort users alphabetically, but keep 'Fredun (All Users)' at the top
+    const sortedUsers = Object.keys(usersData).sort((a,b) => {
+        if(a === 'Fredun (All Users)') return -1;
+        if(b === 'Fredun (All Users)') return 1;
+        return a.localeCompare(b);
+    });
+    
+    let currentUser = 'Fredun (All Users)';
+    let currentSearchTerm = '';
+    
+    // Setup Avatar colors
+    const colors = ['#00a884', '#008069', '#1fa855', '#53bdeb', '#8b9a46', '#e54545', '#ff8a8c', '#ba68c8'];
+    function getColorForName(name) {
+        if(name === 'Fredun (All Users)') return '#128C7E';
+        let hash = 0;
+        for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+        return colors[Math.abs(hash) % colors.length];
+    }
+    
+    function getInitials(name) {
+        if(name === 'Fredun (All Users)') return 'FG';
+        let parts = name.replace('Fredun -', '').trim().split(' ');
+        if(parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+        if(parts.length === 1 && parts[0].length > 0) return parts[0][0].toUpperCase();
+        return '?';
+    }
+
+    // Render User List
+    function renderUsers() {
+        const listDiv = document.getElementById('userList');
+        listDiv.innerHTML = '';
+        
+        const q = currentSearchTerm.toLowerCase();
+        
+        sortedUsers.forEach(username => {
+            const isFredunGroup = username === 'Fredun (All Users)';
+            
+            // Logic: 
+            // If search is empty, ONLY show Fredun Group.
+            // If search has text, show Fredun Group AND users whose names match the text.
+            if (!q) {
+                if (!isFredunGroup) return;
+            } else {
+                const userMatches = username.toLowerCase().includes(q);
+                if (!isFredunGroup && !userMatches) return;
+            }
+            
+            const msgs = usersData[username];
+            const lastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : {};
+            let snippet = lastMsg['Message'] ? lastMsg['Message'].substring(0, 30) : '';
+            if(snippet.length === 30) snippet += '...';
+            
+            const div = document.createElement('div');
+            div.className = `user-item ${currentUser === username ? 'active' : ''}`;
+            div.onclick = () => selectUser(username, div);
+            
+            const color = getColorForName(username);
+            const initials = getInitials(username);
+            
+            div.innerHTML = `
+                <div class="avatar" style="background-color: ${color}">${initials}</div>
+                <div class="user-info">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+                        <span class="user-name font-medium">${username}</span>
+                        <span style="font-size: 12px; color: #667781;">${lastMsg['Date'] || ''}</span>
+                    </div>
+                    <div style="font-size: 13px; color: #667781; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        ${snippet}
+                    </div>
+                </div>
+            `;
+            listDiv.appendChild(div);
+        });
+    }
+    
+    // Global filter function
+    function filterAll() {
+        currentSearchTerm = document.getElementById('searchInput').value;
+        renderUsers();
+        renderChat(currentUser, true);
+    }
+    
+    function selectUser(username) {
+        currentUser = username;
+        // Don't clear search term when switching chats to allow continuous searching
+        renderUsers(); 
+        renderChat(username, false);
+        
+        // Mobile UI slide
+        document.querySelector('.wa-window').classList.add('view-chat');
+    }
+    
+    function closeMobileChat() {
+        document.querySelector('.wa-window').classList.remove('view-chat');
+    }
+    
+    function renderChat(username, keepScroll = false) {
+        const chatArea = document.getElementById('chatArea');
+        const container = document.getElementById('messagesContainer');
+        const prevScrollTop = container ? container.scrollTop : 0;
+        
+        let msgs = usersData[username];
+        
+        const q = currentSearchTerm.toLowerCase();
+        if(q) {
+            msgs = msgs.filter(msg => {
+                const dateMatch = (msg.Date || '').toLowerCase().includes(q);
+                const userMatch = (msg.Username || '').toLowerCase().includes(q);
+                const textMatch = (msg.Message || '').toLowerCase().includes(q);
+                const timeMatch = (msg.Time || '').toLowerCase().includes(q);
+                return dateMatch || userMatch || textMatch || timeMatch;
+            });
+        }
+        
+        const initials = getInitials(username);
+        const color = getColorForName(username);
+        
+        let html = `
+            <div class="chat-header shadow-sm">
+                <div class="mobile-back-btn" onclick="closeMobileChat()">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                </div>
+                <div class="avatar w-10 h-10 mr-4 shadow-sm" style="background-color: ${color}">${initials}</div>
+                <div>
+                    <div class="font-bold text-gray-800">${username}</div>
+                    <div class="text-xs text-gray-500">${msgs.length} messages found</div>
+                </div>
+            </div>
+            <div class="chat-messages" id="messagesContainer">
+        `;
+        
+        if (msgs.length === 0) {
+            html += `
+                <div class="empty-state">
+                    <p class="text-gray-500 mt-4 bg-white px-4 py-2 rounded-full shadow-sm">No messages match your search.</p>
+                </div>
+            `;
+        }
+        
+        let lastDate = null;
+        const isFredunGroup = username === 'Fredun (All Users)';
+        
+        // Optimize rendering by using an array and join
+        let messagesHtml = [];
+        
+        msgs.forEach(msg => {
+            if(msg.Date !== lastDate) {
+                messagesHtml.push(`
+                <div class="date-divider">
+                    <span class="date-badge font-medium">${msg.Date}</span>
+                </div>`);
+                lastDate = msg.Date;
+            }
+            
+            // If in Fredun group, make other users 'received' (left) and System or Fredun 'sent' (right)
+            // Or just make everything left-aligned but colored differently? 
+            // Better: 'sent' if it's not a known username format, 'received' for normal users.
+            // For a unified group chat look, let's just make everything "received" to easily read names, 
+            // EXCEPT if it doesn't have a sender. Let's make everything received so it looks like a group.
+            const isSent = false;
+            const rowClass = isSent ? 'sent' : 'received';
+            
+            let content = msg.Message || '';
+            if(msg.Has_Media && msg.Media_Filename) {
+                content = `📎 <i>${msg.Media_Filename}</i>\n` + content;
+            }
+            
+            // Highlight search term
+            if (q && content.toLowerCase().includes(q)) {
+                const regex = new RegExp(q, 'gi');
+                content = content.replace(regex, match => `<mark class="bg-yellow-200 rounded px-1">${match}</mark>`);
+            }
+            
+            let senderNameHtml = '';
+            if(isFredunGroup && msg.Username) {
+                const senderColor = getColorForName(msg.Username);
+                senderNameHtml = `<div style="color: ${senderColor}; font-size: 12.5px; font-weight: 500; margin-bottom: 2px;">${msg.Username}</div>`;
+            }
+            
+            messagesHtml.push(`
+                <div class="message-row ${rowClass}">
+                    <div class="message-bubble">
+                        ${senderNameHtml}
+                        <div style="white-space: pre-wrap;">${content}</div>
+                        <div class="message-meta">
+                            <span class="message-time">${msg.Time || ''}</span>
+                        </div>
+                    </div>
+                </div>
+            `);
+        });
+        
+        html += messagesHtml.join('');
+        html += `</div>
+                 <div id="floatingDate" class="floating-date"></div>`;
+        chatArea.innerHTML = html;
+        
+        // Scroll logic
+        const newContainer = document.getElementById('messagesContainer');
+        if (keepScroll && prevScrollTop > 0) {
+            // Try to maintain scroll position during search, unless they are at the very bottom
+            newContainer.scrollTop = prevScrollTop;
+        } else {
+            // Scroll to bottom
+            newContainer.scrollTop = newContainer.scrollHeight;
+        }
+        
+        // Floating date logic
+        const floatingDate = document.getElementById('floatingDate');
+        const dateDividers = newContainer.querySelectorAll('.date-divider');
+        const dividersData = Array.from(dateDividers).map(d => ({
+            top: d.offsetTop,
+            date: d.innerText
+        }));
+        
+        let scrollTimer;
+        newContainer.addEventListener('scroll', () => {
+            if (dividersData.length === 0) return;
+            
+            floatingDate.classList.add('visible');
+            const scrollTop = newContainer.scrollTop;
+            let current = dividersData[0].date;
+            
+            for(let i = 0; i < dividersData.length; i++) {
+                if(dividersData[i].top <= scrollTop + 80) { // slightly below header
+                    current = dividersData[i].date;
+                } else {
+                    break;
+                }
+            }
+            
+            if (floatingDate.innerText !== current) {
+                floatingDate.innerText = current;
+            }
+            
+            clearTimeout(scrollTimer);
+            scrollTimer = setTimeout(() => {
+                floatingDate.classList.remove('visible');
+            }, 1200);
+        });
+    }
+    
+    // Attach event to search input
+    document.getElementById('searchInput').addEventListener('input', filterAll);
+    
+    // Initial Render
+    renderUsers();
+    selectUser(currentUser);
+
+</script>
+</body>
+</html>
